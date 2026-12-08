@@ -1,0 +1,21 @@
+{
+  "version": "2026.1",
+  "description": "HEIM Unit Sequencing Rules (ลำดับการจัดเรียง Unit)",
+  "unitSizes": ["U36", "U45", "U54", "U59", "U63"],
+  "unitKinds": ["Full Unit", "Sub Unit"],
+  "categories": ["Entrance", "Void", "Stairs", "Bathroom", "Standard"],
+  "priorityRules": [
+    { "priority": 1, "unitKind": "Full Unit", "category": "Entrance", "sizeConstraint": "U54", "label": "Unit Full Entrance >U54<" },
+    { "priority": 2, "unitKind": "Full Unit", "category": "Void", "sizeConstraint": "U54", "label": "Unit Full Void >U54<" },
+    { "priority": 3, "unitKind": "Full Unit", "category": "Stairs", "sizeConstraint": "U54", "label": "Unit Full บันได >U54<" },
+    { "priority": 4, "unitKind": "Full Unit", "category": "Bathroom", "sizeConstraint": "U63", "label": "Full Unit ห้องน้ำ ขนาดใหญ่ที่สุด >U63<" },
+    { "priority": 5, "unitKind": "Full Unit", "category": "Standard", "sizeConstraint": "U63", "label": "Full Unit โล่ง >U63<" },
+    { "priority": 6, "unitKind": "Full Unit", "category": "Bathroom", "sizeConstraint": "U59", "label": "Full Unit ห้องน้ำ ขนาดใหญ่รอง >U59<" },
+    { "priority": 7, "unitKind": "Full Unit", "category": "Standard", "sizeConstraint": "U59", "label": "Full Unit โล่ง >U59<" },
+    { "priority": 8, "unitKind": "Full Unit", "category": "Bathroom", "sizeConstraint": "U45", "label": "Full Unit ห้องน้ำ ขนาดใหญ่รองๆ >U45<" },
+    { "priority": 9, "unitKind": "Full Unit", "category": "Standard", "sizeConstraint": "U45", "label": "Full Unit โล่ง >U45<" },
+    { "priority": 10, "unitKind": "Full Unit", "category": "Standard", "sizeConstraint": "U54", "label": "Full Unit โล่ง >U54<" },
+    { "priority": 11, "unitKind": "Sub Unit", "category": "Standard", "sizeConstraint": "ALL", "label": "Sub Unit โล่ง" },
+    { "priority": 12, "unitKind": "Sub Unit", "category": "ALL", "sizeConstraint": "ALL", "label": "Sub Unit สุดท้าย" }
+  ]
+}

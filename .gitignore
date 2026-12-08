@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local env files
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Large original video file (keep local; split web clips live in public/videos/)
+*.mp4
+!public/videos/*.mp4
+
+# Internal macro-enabled Excel workbooks (keep local only)
+*.xlsm
+
