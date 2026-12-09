@@ -141,7 +141,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
       const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
       const fullSubCode = `${floorNum}${kindChar}`;
       const unitHeightVal = u.unitHeight ?? '-';
-      const upperMark = u.floor === '2F' ? '/' : 'X';
+      const upperMark = u.upper ?? (u.floor === '2F' ? '/' : 'X');
       return `${houseId}\t${u.seqNo}\t${u.unitNo}\t${unitSizeNum}\t${fullSubCode}\t${unitHeightVal}\t${upperMark}`;
     });
     if (includeHeader) {
@@ -563,7 +563,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                     const floorNum = u.floor === '2F' ? '2' : '1';
                     const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
                     const fullSubCode = `${floorNum}${kindChar}`;
-                    const upperMark = u.floor === '2F' ? '/' : 'X';
+                    const upperMark = u.upper ?? (u.floor === '2F' ? '/' : 'X');
 
                     return (
                       <tr key={u.id} className="hover:bg-[#F7F5F0]">
@@ -641,7 +641,19 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td className="px-3 py-1.5 font-semibold text-slate-800">{upperMark}</td>
+                        <td className="px-2 py-1 font-semibold text-slate-800">
+                          <select
+                            value={upperMark}
+                            onChange={(e) =>
+                              updateUnitField(u.id, 'upper', e.target.value as 'X' | '/')
+                            }
+                            className="bg-transparent font-semibold text-slate-800 text-center outline-none cursor-pointer"
+                            title="X = มี Unit ชั้นบนทับ (มีกากบาทในผัง) | / = ไม่มี Unit ทับ"
+                          >
+                            <option value="X">X</option>
+                            <option value="/">/</option>
+                          </select>
+                        </td>
                       </tr>
                     );
                   })}

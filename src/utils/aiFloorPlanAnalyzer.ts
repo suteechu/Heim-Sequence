@@ -80,7 +80,9 @@ Extract:
    - floor ("1F" or "2F")
    - roomZone (room names inside that unit, e.g. "KITCHEN / PANTRY", "WC11 (CUSTOMIZED-BD)", "STAIRS UP / STORAGE 1", "LIVING ROOM / ENTRANCE")
    - unitKind ("Full Unit" or "Sub Unit")
-   - size ("U36", "U45", "U54", "U59", or "U63" — check the unit grid diagram on the right side like 45U/54U/59U/63U/36U if present)
+   - size ("U36", "U45", "U54", "U59", or "U63" — ALWAYS read the exact unit sizes from the Key Diagram grid under the Title Block on the right side of the drawing, e.g., 54U / 45U / 63U / 59U / 36U / 45 SUB)
+   - upper ("X" if that unit's box in the Key Diagram has an X cross mark meaning another unit is stacked on top of it, or "/" if there is no X cross mark such as 2nd floor units or 1st floor units without a 2nd floor above them)
+   - unitHeight ("H" if unit number has H prefix like H1, "L" if L prefix like L3, otherwise "-")
    - category ("Entrance", "Void", "Stairs", "Bathroom", or "Standard")
    - note (any "OUT OF P-RULE ..." callouts or special notes pointing to that unit, otherwise "")
    - pinX (horizontal position 0-100 percentage of the circled unit number on the image)
@@ -100,6 +102,8 @@ Return ONLY valid JSON with this exact schema:
       "roomZone": "string",
       "unitKind": "Full Unit",
       "size": "U45",
+      "unitHeight": "-",
+      "upper": "X",
       "category": "Standard",
       "note": "string",
       "pinX": 30,
@@ -156,6 +160,11 @@ Return ONLY valid JSON with this exact schema:
   const mappedUnits: UnitItem[] = rawUnits.map((u, idx) => {
     const floorVal: FloorLevel = u.floor === '2F' ? '2F' : '1F';
     const noteStr = typeof u.note === 'string' ? u.note : '';
+    const rawHeight = String(u.unitHeight ?? '-').trim().toUpperCase();
+    const unitHeight = rawHeight === 'H' ? 'H' : rawHeight === 'L' ? 'L' : '-';
+    const rawUpper = String(u.upper ?? '').trim().toUpperCase();
+    const upper: 'X' | '/' =
+      rawUpper === 'X' || rawUpper === '/' ? rawUpper : floorVal === '2F' ? '/' : 'X';
     return {
       id: `ai-u-${Date.now()}-${idx}`,
       unitNo: Number(u.unitNo) || idx + 1,
@@ -163,6 +172,8 @@ Return ONLY valid JSON with this exact schema:
       roomZone: typeof u.roomZone === 'string' && u.roomZone ? u.roomZone : `Unit ${idx + 1}`,
       unitKind: normalizeKind(typeof u.unitKind === 'string' ? u.unitKind : undefined),
       size: normalizeSize(typeof u.size === 'string' ? u.size : undefined),
+      unitHeight,
+      upper,
       category: normalizeCategory(typeof u.category === 'string' ? u.category : undefined),
       autoSeq: idx + 1,
       seqNo: idx + 1,

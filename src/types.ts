@@ -24,6 +24,7 @@ export interface UnitItem {
   unitKind: UnitKind;
   size: UnitSize;
   unitHeight?: UnitHeight;
+  upper?: 'X' | '/';
   category: UnitCategory;
   autoSeq: number;
   seqNo: number;
