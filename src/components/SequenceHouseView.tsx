@@ -65,7 +65,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
   const [viewMode, setViewMode] = useState<'plan' | 'excel'>('plan');
   const [compactTable, setCompactTable] = useState(true);
   const [sortBy, setSortBy] = useState<'unitNo' | 'seqNo'>('seqNo');
-  const [copiedType, setCopiedType] = useState<'header' | 'data' | 'sql' | null>(null);
+  const [copiedType, setCopiedType] = useState<'header' | 'data' | 'sql' | 'summary' | null>(null);
   const [draggedUnitId, setDraggedUnitId] = useState<string | null>(null);
   const [dragOverUnitId, setDragOverUnitId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -117,7 +117,10 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
     return firstToken || code.trim();
   };
 
-  const copyTextToClipboard = async (text: string, type: 'header' | 'data' | 'sql') => {
+  const copyTextToClipboard = async (
+    text: string,
+    type: 'header' | 'data' | 'sql' | 'summary'
+  ) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -160,6 +163,40 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
       return `UPDATE unit_info SET seqno = ${u.seqNo}, keta_size = ${ketaSize}, tuma_size = '${tumaSize}' WHERE house_id = '${houseId}' AND unit_no = '${unitNoStr}';`;
     });
     await copyTextToClipboard(statements.join('\n'), 'sql');
+  };
+
+  const handleCopyHorizontalSummary = async () => {
+    const houseId = extractHouseId(project.houseCode);
+    const displayLabel = project.customerName
+      ? `${project.customerName}-${houseId}`
+      : project.houseCode;
+    const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
+
+    const row1 = [
+      displayLabel,
+      ...rowsBySeq.map((u) =>
+        u.unitHeight && u.unitHeight !== '-' ? `${u.unitHeight}${u.unitNo}` : String(u.unitNo)
+      ),
+    ];
+    const row2 = [
+      'Size Unit ------------------>',
+      ...rowsBySeq.map((u) => u.size.replace(/^U/i, '')),
+    ];
+    const row3 = [
+      'Size Full/Sub -------------->',
+      ...rowsBySeq.map((u) => {
+        const floorNum = u.floor === '2F' ? '2' : '1';
+        const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
+        return `${floorNum}${kindChar}`;
+      }),
+    ];
+    const row4 = [
+      'Upper -> X=Cancel : /=Install>',
+      ...rowsBySeq.map((u) => u.upper ?? (u.floor === '2F' ? '/' : 'X')),
+    ];
+
+    const tsv = [row1, row2, row3, row4].map((r) => r.join('\t')).join('\n');
+    await copyTextToClipboard(tsv, 'summary');
   };
 
   const handleUpdateBomSql = async () => {
@@ -530,7 +567,173 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
 
       {/* Main Content: Excel A-G View OR Plan + Table Split View */}
       {viewMode === 'excel' ? (
-        <div className="bg-[#FCFBF8] rounded-2xl border border-[#E5E0D8] overflow-hidden">
+        <div className="space-y-4">
+          {/* Horizontal Group Summary Block (4 rows like Excel 446-449) */}
+          {(() => {
+            const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
+            const totalGroups = Math.max(1, Math.ceil(rowsBySeq.length / 5));
+            const totalSlots = totalGroups * 5;
+            const houseId = extractHouseId(project.houseCode);
+            const displayLabel = project.customerName
+              ? `${project.customerName}-${houseId}`
+              : project.houseCode;
+
+            return (
+              <div className="bg-[#FCFBF8] rounded-2xl border border-[#E5E0D8] overflow-hidden">
+                <div className="px-4 py-2.5 bg-[#F5F2EB] border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#2C2A27]">
+                    ตารางสรุปแนวนอน (Group-1 ถึง Group-{totalGroups} • 4 แถวสำหรับวางลงชีต Sequence_House)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyHorizontalSummary}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-[#4A6155] text-white hover:bg-[#3D5247] transition"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copiedType === 'summary' ? 'คัดลอกสรุป 4 แถวแล้ว ✔' : 'Copy สรุป 4 แถว'}
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-center border-collapse font-mono">
+                    <thead>
+                      {/* Group Header Row */}
+                      <tr className="bg-[#D9D9D9] text-slate-900">
+                        <th className="px-3 py-1.5 border border-slate-400 text-left min-w-[230px]"></th>
+                        {Array.from({ length: totalGroups }, (_, gIdx) => (
+                          <th
+                            key={gIdx}
+                            colSpan={5}
+                            className="px-2 py-1.5 border border-slate-400 font-bold"
+                          >
+                            Group-{gIdx + 1}
+                          </th>
+                        ))}
+                      </tr>
+                      {/* Sequence Number Row */}
+                      <tr>
+                        <th className="px-3 py-1.5 border border-slate-400 bg-[#FFFFCC] text-[#0000CC] font-bold text-left whitespace-nowrap">
+                          House Name -&gt;NO.Sequence
+                        </th>
+                        {Array.from({ length: totalSlots }, (_, idx) => {
+                          const groupIdx = Math.floor(idx / 5);
+                          const isEvenGroup = groupIdx % 2 === 0;
+                          return (
+                            <th
+                              key={idx}
+                              className={`px-2 py-1.5 border border-slate-400 font-bold text-[#0000CC] min-w-[34px] ${
+                                isEvenGroup ? 'bg-[#00B0F0]' : 'bg-[#FFFF00]'
+                              }`}
+                            >
+                              {idx + 1}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white text-slate-900">
+                      {/* Row 1: House Name + Unit No */}
+                      <tr>
+                        <td className="px-3 py-1.5 border border-slate-400 font-bold text-left whitespace-nowrap">
+                          {displayLabel}
+                        </td>
+                        {Array.from({ length: totalSlots }, (_, idx) => {
+                          const u = rowsBySeq[idx];
+                          if (!u) {
+                            return (
+                              <td
+                                key={idx}
+                                className="px-2 py-1.5 border border-slate-400 bg-[#808080]"
+                              />
+                            );
+                          }
+                          return (
+                            <td key={u.id} className="px-2 py-1.5 border border-slate-400 font-bold">
+                              {u.unitHeight && u.unitHeight !== '-'
+                                ? `${u.unitHeight}${u.unitNo}`
+                                : u.unitNo}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {/* Row 2: Size Unit */}
+                      <tr>
+                        <td className="px-3 py-1.5 border border-slate-400 text-left whitespace-nowrap">
+                          Size Unit ------------------&gt;
+                        </td>
+                        {Array.from({ length: totalSlots }, (_, idx) => {
+                          const u = rowsBySeq[idx];
+                          if (!u) {
+                            return (
+                              <td
+                                key={idx}
+                                className="px-2 py-1.5 border border-slate-400 bg-[#808080]"
+                              />
+                            );
+                          }
+                          return (
+                            <td key={u.id} className="px-2 py-1.5 border border-slate-400">
+                              {u.size.replace(/^U/i, '')}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {/* Row 3: Size Full/Sub */}
+                      <tr>
+                        <td className="px-3 py-1.5 border border-slate-400 text-left whitespace-nowrap">
+                          Size Full/Sub --------------&gt;
+                        </td>
+                        {Array.from({ length: totalSlots }, (_, idx) => {
+                          const u = rowsBySeq[idx];
+                          if (!u) {
+                            return (
+                              <td
+                                key={idx}
+                                className="px-2 py-1.5 border border-slate-400 bg-[#808080]"
+                              />
+                            );
+                          }
+                          const floorNum = u.floor === '2F' ? '2' : '1';
+                          const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
+                          return (
+                            <td key={u.id} className="px-2 py-1.5 border border-slate-400">
+                              {floorNum}
+                              {kindChar}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {/* Row 4: Upper */}
+                      <tr>
+                        <td className="px-3 py-1.5 border border-slate-400 text-left whitespace-nowrap">
+                          Upper -&gt; X=Cancel : /=Install&gt;
+                        </td>
+                        {Array.from({ length: totalSlots }, (_, idx) => {
+                          const u = rowsBySeq[idx];
+                          if (!u) {
+                            return (
+                              <td
+                                key={idx}
+                                className="px-2 py-1.5 border border-slate-400 bg-[#808080]"
+                              />
+                            );
+                          }
+                          return (
+                            <td key={u.id} className="px-2 py-1.5 border border-slate-400">
+                              {u.upper ?? (u.floor === '2F' ? '/' : 'X')}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Vertical 7-Column Excel Table (A-G) */}
+          <div className="bg-[#FCFBF8] rounded-2xl border border-[#E5E0D8] overflow-hidden">
           <div className="overflow-x-auto max-h-[700px]">
             <table className="w-full text-xs text-center border-collapse">
               <thead className="bg-[#6B6B6B] text-white sticky top-0 z-10">
@@ -659,6 +862,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                   })}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       ) : (
