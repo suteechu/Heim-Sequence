@@ -746,7 +746,10 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                   <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-28">Unit Size</th>
                   <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-28">Full/Sub</th>
                   <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-28">Unit Height</th>
-                  <th className="px-3 py-2.5 font-semibold w-24">Upper</th>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-24">Upper</th>
+                  <th className="px-3 py-2.5 font-semibold bg-[#4A463F] text-[#F7F5F0] w-32">
+                    หมวดหมู่
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E0D8] bg-white">
@@ -896,7 +899,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td className="px-2 py-1 font-semibold text-slate-800">
+                        <td className="px-2 py-1 font-semibold text-slate-800 border-r border-[#E5E0D8]">
                           <select
                             value={upperMark}
                             onChange={(e) =>
@@ -907,6 +910,22 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                           >
                             <option value="X">X</option>
                             <option value="/">/</option>
+                          </select>
+                        </td>
+                        <td className="px-2 py-1 bg-[#F7F5F0]">
+                          <select
+                            value={u.category}
+                            onChange={(e) =>
+                              updateUnitField(u.id, 'category', e.target.value as UnitCategory)
+                            }
+                            className="w-full bg-transparent text-xs font-medium text-[#4A463F] text-center outline-none cursor-pointer"
+                            title="แสดงเพื่อตรวจสอบเท่านั้น (ไม่ติดไปตอน Copy ลง Excel)"
+                          >
+                            {CATEGORIES.map((c) => (
+                              <option key={c} value={c} className="bg-white text-slate-900">
+                                {c}
+                              </option>
+                            ))}
                           </select>
                         </td>
                       </tr>
