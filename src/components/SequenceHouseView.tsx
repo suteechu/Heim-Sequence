@@ -175,14 +175,14 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
 
     const scale = 3; // 3x HiDPI crisp PNG
     const rowH = 26;
-    const cellW = 32;
+    const cellW = 34;
     const padOuter = 4;
 
     const measureCanvas = document.createElement('canvas');
     const mCtx = measureCanvas.getContext('2d');
     let labelColW = 240;
     if (mCtx) {
-      mCtx.font = 'bold 12px "Consolas", "Courier New", monospace';
+      mCtx.font = 'bold 14px "Consolas", "Courier New", monospace';
       const w1 = mCtx.measureText(displayLabel).width;
       mCtx.font = '12px "Consolas", "Courier New", monospace';
       const w2 = mCtx.measureText('Upper -> X=Cancel : /=Install>').width;
@@ -221,7 +221,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
       ctx.fillStyle = '#111111';
       ctx.font =
         r === 0
-          ? 'bold 12px "Consolas", "Courier New", monospace'
+          ? 'bold 14px "Consolas", "Courier New", monospace'
           : '12px "Consolas", "Courier New", monospace';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
@@ -251,7 +251,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
         ctx.fillStyle = '#111111';
         ctx.font =
           r === 0
-            ? 'bold 12px "Consolas", "Courier New", monospace'
+            ? 'bold 14px "Consolas", "Courier New", monospace'
             : '12px "Consolas", "Courier New", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -777,7 +777,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                   </thead>
                   <tbody className="bg-white text-slate-900 border-[2.5px] border-black">
                     {/* Row 1: House Name + Unit No */}
-                    <tr>
+                    <tr className="text-[13px]">
                       <td className="px-2 py-1 border border-slate-500 font-bold text-right whitespace-nowrap">
                         {displayLabel}
                       </td>
