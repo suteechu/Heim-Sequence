@@ -230,13 +230,14 @@ export function buildProjectFromAiResult(
  */
 export function generateLocalSequenceProject(params: {
   houseCode: string;
+  customerName?: string;
   unitsPerFloor: number;
   defaultSize: UnitSize;
   image1F?: string;
   image2F?: string;
   rules: SequenceRule[];
 }): HouseProject {
-  const { houseCode, unitsPerFloor, defaultSize, image1F, image2F, rules } = params;
+  const { houseCode, customerName, unitsPerFloor, defaultSize, image1F, image2F, rules } = params;
   const rawUnits: UnitItem[] = [];
   let unitCounter = 1;
 
@@ -290,10 +291,15 @@ export function generateLocalSequenceProject(params: {
 
   const sequencedUnits = calculateAutoSequence(rawUnits, rules, true);
 
+  const cleanCode = houseCode.trim() || `HEIM-${new Date().toISOString().slice(0, 10)}`;
+  const cleanName = (customerName || '').trim();
+  const displayHouseCode =
+    cleanName && !cleanCode.includes(cleanName) ? `${cleanCode} - ${cleanName}` : cleanCode;
+
   return {
     id: `proj-${Date.now()}`,
-    houseCode: houseCode.trim() || `HEIM-${new Date().toISOString().slice(0, 10)}`,
-    customerName: houseCode.trim() || 'New Customer',
+    houseCode: displayHouseCode,
+    customerName: cleanName || cleanCode,
     modelType: `SMART (${defaultSize})`,
     platform: 'SMART',
     location: '',

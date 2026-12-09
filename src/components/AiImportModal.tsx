@@ -38,6 +38,7 @@ export const AiImportModal: React.FC<AiImportModalProps> = ({
   const [image2F, setImage2F] = useState<string | undefined>();
   const [activePasteSlot, setActivePasteSlot] = useState<FloorLevel>('1F');
   const [houseCodeInput, setHouseCodeInput] = useState('');
+  const [customerNameInput, setCustomerNameInput] = useState('');
   const [unitsPerFloor, setUnitsPerFloor] = useState(9);
   const [defaultSize, setDefaultSize] = useState<UnitSize>('U45');
   const [loading, setLoading] = useState(false);
@@ -73,7 +74,13 @@ export const AiImportModal: React.FC<AiImportModalProps> = ({
       setPage1FInput(res.page1FUsed ? String(res.page1FUsed) : '');
       setPage2FInput(res.page2FUsed ? String(res.page2FUsed) : '');
       if (res.detectedHouseCode) {
-        setHouseCodeInput(res.detectedHouseCode);
+        const parts = res.detectedHouseCode.split(/\s*[-–]\s*/);
+        if (parts.length >= 2) {
+          setHouseCodeInput(parts[0].trim());
+          setCustomerNameInput(parts.slice(1).join(' - ').trim());
+        } else {
+          setHouseCodeInput(res.detectedHouseCode);
+        }
       }
       setPdfInfo(
         res.matchedPages.length > 0
@@ -173,6 +180,7 @@ export const AiImportModal: React.FC<AiImportModalProps> = ({
     if (!apiKey.trim()) {
       const localProject = generateLocalSequenceProject({
         houseCode: houseCodeInput || `HEIM-${new Date().toISOString().slice(0, 10)}`,
+        customerName: customerNameInput,
         unitsPerFloor,
         defaultSize,
         image1F,
@@ -463,16 +471,28 @@ export const AiImportModal: React.FC<AiImportModalProps> = ({
           )}
 
           {/* Quick Project Settings (Works even without API Key) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                รหัสบ้าน (ถ้าไม่ใส่ API Key)
+                รหัสบ้าน (HOUSE ID)
               </label>
               <input
                 type="text"
                 value={houseCodeInput}
                 onChange={(e) => setHouseCodeInput(e.target.value)}
-                placeholder="เช่น S26F05A"
+                placeholder="เช่น S23B08A"
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                ชื่อลูกค้า / ชื่อบ้าน
+              </label>
+              <input
+                type="text"
+                value={customerNameInput}
+                onChange={(e) => setCustomerNameInput(e.target.value)}
+                placeholder="เช่น Apiwat P. #1"
                 className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-indigo-500"
               />
             </div>
