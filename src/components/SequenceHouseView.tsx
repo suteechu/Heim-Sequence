@@ -167,8 +167,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
 
   const renderSummary4RowsCanvas = (): HTMLCanvasElement => {
     const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
-    const totalGroups = Math.max(1, Math.ceil(rowsBySeq.length / 5));
-    const totalSlots = totalGroups * 5;
+    const totalSlots = rowsBySeq.length;
     const houseId = extractHouseId(project.houseCode);
     const displayLabel = project.customerName
       ? `${project.customerName}-${houseId}`
