@@ -304,8 +304,9 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
       setDragOverUnitId(null);
       return;
     }
-    const draggedUnit = sortedUnits.find((u) => u.id === draggedUnitId);
-    const targetUnit = sortedUnits.find((u) => u.id === targetUnitId);
+    const seqOrdered = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
+    const draggedUnit = seqOrdered.find((u) => u.id === draggedUnitId);
+    const targetUnit = seqOrdered.find((u) => u.id === targetUnitId);
     if (!draggedUnit || !targetUnit || draggedUnit.checked || targetUnit.checked) {
       setDraggedUnitId(null);
       setDragOverUnitId(null);
@@ -315,7 +316,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
     // Only reorder unlocked (unchecked) units while keeping checked units fixed in place
     const unlockedSlots: number[] = [];
     const unlockedUnits: UnitItem[] = [];
-    sortedUnits.forEach((u, idx) => {
+    seqOrdered.forEach((u, idx) => {
       if (!u.checked) {
         unlockedSlots.push(idx);
         unlockedUnits.push(u);
@@ -329,7 +330,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
     const [moved] = unlockedUnits.splice(fromUnlockedIdx, 1);
     unlockedUnits.splice(toUnlockedIdx, 0, moved);
 
-    const nextOrder = [...sortedUnits];
+    const nextOrder = [...seqOrdered];
     unlockedSlots.forEach((slotIdx, i) => {
       nextOrder[slotIdx] = unlockedUnits[i];
     });
@@ -738,6 +739,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
             <table className="w-full text-xs text-center border-collapse">
               <thead className="bg-[#6B6B6B] text-white sticky top-0 z-10">
                 <tr>
+                  <th className="w-8 px-1 py-2.5 border-r border-white/20"></th>
                   <th className="px-3 py-2.5 font-semibold border-r border-white/20">HOUSE ID</th>
                   <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-20">SEQ</th>
                   <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-20">Unit</th>
@@ -767,9 +769,59 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                     const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
                     const fullSubCode = `${floorNum}${kindChar}`;
                     const upperMark = u.upper ?? (u.floor === '2F' ? '/' : 'X');
+                    const isDragOver =
+                      u.id === dragOverUnitId && draggedUnitId !== u.id && !u.checked;
 
                     return (
-                      <tr key={u.id} className="hover:bg-[#F7F5F0]">
+                      <tr
+                        key={u.id}
+                        draggable={!u.checked}
+                        onDragStart={() => {
+                          if (!u.checked) setDraggedUnitId(u.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (u.checked) return;
+                          e.preventDefault();
+                          setDragOverUnitId(u.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverUnitId === u.id) setDragOverUnitId(null);
+                        }}
+                        onDrop={(e) => {
+                          if (u.checked) return;
+                          e.preventDefault();
+                          handleRowDrop(u.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedUnitId(null);
+                          setDragOverUnitId(null);
+                        }}
+                        className={`transition-colors ${
+                          isDragOver
+                            ? 'border-t-2 border-t-[#4A6155] bg-[#EBF1ED]'
+                            : u.checked
+                            ? 'bg-emerald-50/30'
+                            : 'hover:bg-[#F7F5F0]'
+                        }`}
+                      >
+                        <td
+                          className={`px-1 py-1.5 border-r border-[#E5E0D8] text-center ${
+                            u.checked
+                              ? 'text-[#4A6155] cursor-not-allowed'
+                              : 'text-slate-400 hover:text-[#4A6155] cursor-grab active:cursor-grabbing'
+                          }`}
+                          title={
+                            u.checked
+                              ? 'ล็อกแล้ว (เช็ค ✔ แล้ว ย้ายไม่ได้)'
+                              : 'ลากขึ้น-ลงเพื่อสลับลำดับ SEQ'
+                          }
+                        >
+                          {u.checked ? (
+                            <Lock className="w-3.5 h-3.5 mx-auto" />
+                          ) : (
+                            <GripVertical className="w-3.5 h-3.5 mx-auto" />
+                          )}
+                        </td>
                         <td className="px-3 py-1.5 font-medium text-slate-800 border-r border-[#E5E0D8] text-left">
                           {houseId}
                         </td>
