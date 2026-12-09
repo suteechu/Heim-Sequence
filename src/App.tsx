@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   Film,
   PlusCircle,
+  Save,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -62,9 +63,52 @@ export function App() {
     return INITIAL_UPDATE_LOGS;
   });
 
-  const [seqMode, setSeqMode] = useState<SequenceMode>('bathroom_first');
-  const [rules, setRules] = useState<SequenceRule[]>(() => getRulesByMode('bathroom_first'));
+  const [seqMode, setSeqMode] = useState<SequenceMode>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.seqMode === 'standard' || parsed.seqMode === 'bathroom_first') {
+          return parsed.seqMode;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 'bathroom_first';
+  });
+  const [rules, setRules] = useState<SequenceRule[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.rules) && parsed.rules.length > 0) {
+          return parsed.rules;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return getRulesByMode('bathroom_first');
+  });
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
+
+  const handleManualSave = () => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ projects, updateLogs, rules, seqMode })
+      );
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      setSavedFeedback(`บันทึกแล้ว ✔ (${hhmm})`);
+      window.setTimeout(() => setSavedFeedback(null), 2500);
+    } catch {
+      setSavedFeedback('บันทึกไม่สำเร็จ (พื้นที่จัดเก็บเต็ม)');
+      window.setTimeout(() => setSavedFeedback(null), 3000);
+    }
+  };
 
   const handleChangeSeqMode = (nextMode: SequenceMode) => {
     setSeqMode(nextMode);
@@ -83,12 +127,12 @@ export function App() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ projects, updateLogs })
+        JSON.stringify({ projects, updateLogs, rules, seqMode })
       );
     } catch {
       // ignore quota errors
     }
-  }, [projects, updateLogs]);
+  }, [projects, updateLogs, rules, seqMode]);
 
   const currentProject =
     projects.find((p) => p.id === selectedProjectId) ?? projects[0];
@@ -230,6 +274,15 @@ export function App() {
             >
               <PlusCircle className="w-3.5 h-3.5" />
               เพิ่มหลังใหม่
+            </button>
+
+            <button
+              onClick={handleManualSave}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#EBF1ED] hover:bg-[#DCE7E0] border border-[#B8CEC1] text-[#354E41] transition"
+              title="บันทึกข้อมูลทั้งหมด (โปรเจกต์, SEQ, หมุดแปลน, กฎ Rule)"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savedFeedback ?? 'บันทึก'}
             </button>
 
             <button
