@@ -62,6 +62,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
     project.units[0]?.id ?? null
   );
   const [showFloorPlan, setShowFloorPlan] = useState(true);
+  const [viewMode, setViewMode] = useState<'plan' | 'excel'>('plan');
   const [compactTable, setCompactTable] = useState(true);
   const [sortBy, setSortBy] = useState<'unitNo' | 'seqNo'>('seqNo');
   const [copiedType, setCopiedType] = useState<'header' | 'data' | 'sql' | null>(null);
@@ -324,6 +325,25 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
 
           <div className="inline-flex rounded-xl bg-[#EFECE5] p-0.5 text-xs">
             <button
+              onClick={() => setViewMode('plan')}
+              className={`px-2.5 py-1 font-medium rounded-lg transition ${
+                viewMode === 'plan' ? 'bg-[#FCFBF8] text-[#2C2A27] shadow-sm' : 'text-[#78736A]'
+              }`}
+            >
+              แปลน + ตาราง
+            </button>
+            <button
+              onClick={() => setViewMode('excel')}
+              className={`px-2.5 py-1 font-medium rounded-lg transition ${
+                viewMode === 'excel' ? 'bg-[#4A6155] text-white shadow-sm' : 'text-[#78736A]'
+              }`}
+            >
+              โหมด Excel (A–G)
+            </button>
+          </div>
+
+          <div className="inline-flex rounded-xl bg-[#EFECE5] p-0.5 text-xs">
+            <button
               onClick={() => setSortBy('unitNo')}
               className={`px-2.5 py-1 font-medium rounded-lg transition ${
                 sortBy === 'unitNo' ? 'bg-[#FCFBF8] text-[#2C2A27] shadow-sm' : 'text-[#78736A]'
@@ -508,8 +528,129 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
         </div>
       )}
 
-      {/* Main Split Content */}
-      <div className={`grid gap-4 ${showFloorPlan ? 'grid-cols-1 xl:grid-cols-12' : 'grid-cols-1'}`}>
+      {/* Main Content: Excel A-G View OR Plan + Table Split View */}
+      {viewMode === 'excel' ? (
+        <div className="bg-[#FCFBF8] rounded-2xl border border-[#E5E0D8] overflow-hidden">
+          <div className="overflow-x-auto max-h-[700px]">
+            <table className="w-full text-xs text-center border-collapse">
+              <thead className="bg-[#6B6B6B] text-white sticky top-0 z-10">
+                <tr>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20">HOUSE ID</th>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-20">SEQ</th>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-20">Unit</th>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-28">Unit Size</th>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-28">Full/Sub</th>
+                  <th className="px-3 py-2.5 font-semibold border-r border-white/20 w-28">Unit Height</th>
+                  <th className="px-3 py-2.5 font-semibold w-24">Upper</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E0D8] bg-white">
+                {[...project.units]
+                  .sort((a, b) => a.seqNo - b.seqNo)
+                  .map((u) => {
+                    const houseId = extractHouseId(project.houseCode);
+                    const sizeNum = u.size.replace(/^U/i, '');
+                    const sizeBg =
+                      sizeNum === '63'
+                        ? 'bg-[#FFC000] text-slate-900'
+                        : sizeNum === '59'
+                        ? 'bg-[#F4B084] text-slate-900'
+                        : sizeNum === '54'
+                        ? 'bg-[#A9D08E] text-slate-900'
+                        : sizeNum === '45'
+                        ? 'bg-[#00B050] text-slate-900'
+                        : 'bg-[#00B0F0] text-slate-900';
+                    const floorNum = u.floor === '2F' ? '2' : '1';
+                    const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
+                    const fullSubCode = `${floorNum}${kindChar}`;
+                    const upperMark = u.floor === '2F' ? '/' : 'X';
+
+                    return (
+                      <tr key={u.id} className="hover:bg-[#F7F5F0]">
+                        <td className="px-3 py-1.5 font-medium text-slate-800 border-r border-[#E5E0D8] text-left">
+                          {houseId}
+                        </td>
+                        <td className="px-2 py-1 border-r border-[#E5E0D8]">
+                          <input
+                            type="number"
+                            min={1}
+                            disabled={u.checked}
+                            value={u.seqNo}
+                            onChange={(e) => onSeqManualChange(u, Number(e.target.value) || 1)}
+                            className={`w-12 text-center font-semibold rounded py-0.5 outline-none ${
+                              duplicateSeqSet.has(u.seqNo)
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-transparent focus:bg-[#F7F5F0]'
+                            }`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5 font-semibold text-slate-900 border-r border-[#E5E0D8]">
+                          {u.unitNo}
+                        </td>
+                        <td className={`px-2 py-1 font-bold border-r border-[#E5E0D8] ${sizeBg}`}>
+                          <select
+                            value={u.size}
+                            onChange={(e) =>
+                              updateUnitField(u.id, 'size', e.target.value as UnitSize)
+                            }
+                            className="bg-transparent font-bold text-center outline-none cursor-pointer w-full"
+                          >
+                            {SIZES.map((s) => (
+                              <option key={s} value={s} className="bg-white text-slate-900">
+                                {s.replace(/^U/i, '')}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-2 py-1 font-bold text-[#7030A0] border-r border-[#E5E0D8]">
+                          <select
+                            value={fullSubCode}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const nextFloor: FloorLevel = val.startsWith('2') ? '2F' : '1F';
+                              const nextKind: UnitKind = val.endsWith('S')
+                                ? 'Sub Unit'
+                                : 'Full Unit';
+                              const nextUnits = project.units.map((item) =>
+                                item.id === u.id
+                                  ? { ...item, floor: nextFloor, unitKind: nextKind }
+                                  : item
+                              );
+                              onUpdateProject({ ...project, units: nextUnits });
+                            }}
+                            className="bg-transparent font-bold text-[#7030A0] text-center outline-none cursor-pointer"
+                          >
+                            <option value="1F">1F</option>
+                            <option value="2F">2F</option>
+                            <option value="1S">1S</option>
+                            <option value="2S">2S</option>
+                          </select>
+                        </td>
+                        <td className="px-2 py-1 border-r border-[#E5E0D8]">
+                          <select
+                            value={u.unitHeight ?? '-'}
+                            onChange={(e) =>
+                              updateUnitField(u.id, 'unitHeight', e.target.value as UnitHeight)
+                            }
+                            className="bg-transparent font-medium text-slate-800 text-center outline-none cursor-pointer"
+                          >
+                            {HEIGHTS.map((h) => (
+                              <option key={h.value} value={h.value}>
+                                {h.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-3 py-1.5 font-semibold text-slate-800">{upperMark}</td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className={`grid gap-4 ${showFloorPlan ? 'grid-cols-1 xl:grid-cols-12' : 'grid-cols-1'}`}>
         {/* Unit Table */}
         <div
           className={`bg-[#FCFBF8] rounded-2xl border border-[#E5E0D8] overflow-hidden ${
@@ -761,7 +902,8 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
             />
           </div>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
