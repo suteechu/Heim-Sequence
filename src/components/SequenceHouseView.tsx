@@ -15,8 +15,11 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  Database,
+  FileCode2,
   FileUp,
   GripVertical,
+  Loader2,
   Lock,
   Plus,
   Sparkles,
@@ -61,10 +64,12 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
   const [showFloorPlan, setShowFloorPlan] = useState(true);
   const [compactTable, setCompactTable] = useState(true);
   const [sortBy, setSortBy] = useState<'unitNo' | 'seqNo'>('seqNo');
-  const [copiedType, setCopiedType] = useState<'header' | 'data' | null>(null);
+  const [copiedType, setCopiedType] = useState<'header' | 'data' | 'sql' | null>(null);
   const [draggedUnitId, setDraggedUnitId] = useState<string | null>(null);
   const [dragOverUnitId, setDragOverUnitId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [bomLoading, setBomLoading] = useState(false);
+  const [bomNotice, setBomNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const excelInputRef = useRef<HTMLInputElement>(null);
 
   // Check duplicate & missing SEQ numbers (1..N)
@@ -111,33 +116,99 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
     return firstToken || code.trim();
   };
 
+  const copyTextToClipboard = async (text: string, type: 'header' | 'data' | 'sql') => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedType(type);
+    window.setTimeout(() => setCopiedType(null), 2000);
+  };
+
   const handleCopyForExcel = async (includeHeader: boolean) => {
     const houseId = extractHouseId(project.houseCode);
     const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
     const lines = rowsBySeq.map((u) => {
       const unitSizeNum = u.size.replace(/^U/i, '');
+      const floorNum = u.floor === '2F' ? '2' : '1';
+      const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
+      const fullSubCode = `${floorNum}${kindChar}`;
       const unitHeightVal = u.unitHeight ?? '-';
       const upperMark = u.floor === '2F' ? '/' : 'X';
-      return `${houseId}\t${u.seqNo}\t${u.unitNo}\t${unitSizeNum}\t${u.floor}\t${unitHeightVal}\t${upperMark}`;
+      return `${houseId}\t${u.seqNo}\t${u.unitNo}\t${unitSizeNum}\t${fullSubCode}\t${unitHeightVal}\t${upperMark}`;
     });
     if (includeHeader) {
       lines.unshift('HOUSE ID\tSEQ\tUnit\tUnit Size\tFull/Sub\tUnit Height\tUpper');
     }
-    const tsv = lines.join('\n');
+    await copyTextToClipboard(lines.join('\n'), includeHeader ? 'header' : 'data');
+  };
+
+  const handleCopySql = async () => {
+    const houseId = extractHouseId(project.houseCode);
+    const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
+    const statements = rowsBySeq.map((u) => {
+      const unitNoStr = String(u.unitNo).padStart(2, '0');
+      const ketaSize = u.size.replace(/^U/i, '');
+      const tumaSize = u.unitKind === 'Sub Unit' ? 'S' : 'F';
+      return `UPDATE unit_info SET seqno = ${u.seqNo}, keta_size = ${ketaSize}, tuma_size = '${tumaSize}' WHERE house_id = '${houseId}' AND unit_no = '${unitNoStr}';`;
+    });
+    await copyTextToClipboard(statements.join('\n'), 'sql');
+  };
+
+  const handleUpdateBomSql = async () => {
+    const houseId = extractHouseId(project.houseCode);
+    const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
+    if (duplicateSeqs.length > 0 || missingSeqs.length > 0) {
+      const proceedWithWarn = window.confirm(
+        `พบเลข SEQ ผิดปกติ (ซ้ำ: ${duplicateSeqs.join(', ') || '-'} / ข้าม: ${missingSeqs.join(', ') || '-'})\nยังต้องการอัปเดตเข้า BOM (ssic) หรือไม่?`
+      );
+      if (!proceedWithWarn) return;
+    } else {
+      const ok = window.confirm(
+        `ยืนยัน Update SEQ TO BOM V.2?\nHouse ID: ${houseId}\nจำนวน: ${rowsBySeq.length} Units`
+      );
+      if (!ok) return;
+    }
+
+    setBomNotice(null);
+    setBomLoading(true);
     try {
-      await navigator.clipboard.writeText(tsv);
-      setCopiedType(includeHeader ? 'header' : 'data');
-      window.setTimeout(() => setCopiedType(null), 2000);
-    } catch {
-      // fallback if clipboard API is restricted
-      const ta = document.createElement('textarea');
-      ta.value = tsv;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      setCopiedType(includeHeader ? 'header' : 'data');
-      window.setTimeout(() => setCopiedType(null), 2000);
+      const payload = {
+        houseId,
+        units: rowsBySeq.map((u) => ({
+          seqNo: u.seqNo,
+          unitNo: u.unitNo,
+          ketaSize: Number(u.size.replace(/^U/i, '')),
+          tumaSize: u.unitKind === 'Sub Unit' ? 'S' : 'F',
+        })),
+      };
+      const res = await fetch('http://localhost:3001/api/update-seq-bom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      setBomNotice({
+        ok: true,
+        text: `อัปเดต BOM สำเร็จ! (${data.houseId}: ส่ง ${data.totalUnits} Units, อัปเดตใน DB ${data.updatedRows} แถว)`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อ Local BOM API';
+      setBomNotice({
+        ok: false,
+        text: `เชื่อมต่อ Local BOM API (localhost:3001) ไม่สำเร็จ: ${msg} — กรุณารัน "npm run api" ในเครื่อง หรือใช้ปุ่ม "Copy SQL"`,
+      });
+    } finally {
+      setBomLoading(false);
     }
   };
 
@@ -322,6 +393,29 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
           </button>
 
           <button
+            onClick={handleCopySql}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border border-[#DDD7CC] bg-[#FCFBF8] text-[#4A463F] hover:bg-[#F3EFE8] transition"
+            title="คัดลอกคำสั่ง SQL UPDATE unit_info สำหรับฐานข้อมูล ssic"
+          >
+            <FileCode2 className="w-3.5 h-3.5 text-[#4A6155]" />
+            {copiedType === 'sql' ? 'คัดลอก SQL ✔' : 'Copy SQL'}
+          </button>
+
+          <button
+            onClick={handleUpdateBomSql}
+            disabled={bomLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#B57C4A] text-white hover:bg-[#A36D3E] disabled:opacity-60 transition"
+            title="อัปเดต SEQ เข้า SQL Server (ssic.dbo.unit_info) ผ่าน Local BOM API"
+          >
+            {bomLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Database className="w-3.5 h-3.5" />
+            )}
+            Update BOM
+          </button>
+
+          <button
             onClick={() => excelInputRef.current?.click()}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border border-[#DDD7CC] bg-[#FCFBF8] text-[#4A463F] hover:bg-[#F3EFE8] transition"
             title="นำเข้าข้อมูลจากไฟล์ Excel (.xlsx / .csv) กลับเข้าเว็บ"
@@ -392,6 +486,25 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
       {importError && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
           {importError}
+        </div>
+      )}
+
+      {bomNotice && (
+        <div
+          className={`rounded-2xl border px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
+            bomNotice.ok
+              ? 'border-[#B8CEC1] bg-[#EBF1ED] text-[#354E41]'
+              : 'border-[#D99B66] bg-[#FDF5EC] text-[#8C4A1C]'
+          }`}
+        >
+          <span>{bomNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setBomNotice(null)}
+            className="text-xs underline opacity-75 hover:opacity-100"
+          >
+            ปิด
+          </button>
         </div>
       )}
 
