@@ -65,7 +65,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
   const [viewMode, setViewMode] = useState<'plan' | 'excel' | 'summary'>('plan');
   const [compactTable, setCompactTable] = useState(true);
   const [sortBy, setSortBy] = useState<'unitNo' | 'seqNo'>('seqNo');
-  const [copiedType, setCopiedType] = useState<'header' | 'data' | 'sql' | 'summary' | null>(null);
+  const [copiedType, setCopiedType] = useState<'header' | 'data' | 'sql' | 'summary' | 'summary_dl' | null>(null);
   const [draggedUnitId, setDraggedUnitId] = useState<string | null>(null);
   const [dragOverUnitId, setDragOverUnitId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -165,38 +165,165 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
     await copyTextToClipboard(statements.join('\n'), 'sql');
   };
 
-  const handleCopyHorizontalSummary = async () => {
+  const renderSummary4RowsCanvas = (): HTMLCanvasElement => {
+    const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
+    const totalGroups = Math.max(1, Math.ceil(rowsBySeq.length / 5));
+    const totalSlots = totalGroups * 5;
     const houseId = extractHouseId(project.houseCode);
     const displayLabel = project.customerName
       ? `${project.customerName}-${houseId}`
       : project.houseCode;
-    const rowsBySeq = [...project.units].sort((a, b) => a.seqNo - b.seqNo);
 
-    const row1 = [
+    const scale = 3; // 3x HiDPI crisp PNG
+    const rowH = 26;
+    const cellW = 32;
+    const padOuter = 4;
+
+    const measureCanvas = document.createElement('canvas');
+    const mCtx = measureCanvas.getContext('2d');
+    let labelColW = 240;
+    if (mCtx) {
+      mCtx.font = 'bold 12px "Consolas", "Courier New", monospace';
+      const w1 = mCtx.measureText(displayLabel).width;
+      mCtx.font = '12px "Consolas", "Courier New", monospace';
+      const w2 = mCtx.measureText('Upper -> X=Cancel : /=Install>').width;
+      labelColW = Math.max(220, Math.ceil(Math.max(w1, w2)) + 24);
+    }
+
+    const tableW = labelColW + totalSlots * cellW;
+    const tableH = rowH * 4;
+    const canvas = document.createElement('canvas');
+    canvas.width = (tableW + padOuter * 2) * scale;
+    canvas.height = (tableH + padOuter * 2) * scale;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, tableW + padOuter * 2, tableH + padOuter * 2);
+
+    const ox = padOuter;
+    const oy = padOuter;
+
+    const labels = [
       displayLabel,
-      ...rowsBySeq.map((u) =>
-        u.unitHeight && u.unitHeight !== '-' ? `${u.unitHeight}${u.unitNo}` : String(u.unitNo)
-      ),
-    ];
-    const row2 = [
       'Size Unit ------------------>',
-      ...rowsBySeq.map((u) => u.size.replace(/^U/i, '')),
-    ];
-    const row3 = [
       'Size Full/Sub -------------->',
-      ...rowsBySeq.map((u) => {
-        const floorNum = u.floor === '2F' ? '2' : '1';
-        const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
-        return `${floorNum}${kindChar}`;
-      }),
-    ];
-    const row4 = [
       'Upper -> X=Cancel : /=Install>',
-      ...rowsBySeq.map((u) => u.upper ?? (u.floor === '2F' ? '/' : 'X')),
     ];
 
-    const tsv = [row1, row2, row3, row4].map((r) => r.join('\t')).join('\n');
-    await copyTextToClipboard(tsv, 'summary');
+    // Draw cells & text
+    for (let r = 0; r < 4; r++) {
+      const y = oy + r * rowH;
+      // Label cell
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(ox, y, labelColW, rowH);
+      ctx.fillStyle = '#111111';
+      ctx.font =
+        r === 0
+          ? 'bold 12px "Consolas", "Courier New", monospace'
+          : '12px "Consolas", "Courier New", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labels[r], ox + labelColW - 8, y + rowH / 2 + 0.5);
+
+      // Value cells
+      for (let c = 0; c < totalSlots; c++) {
+        const x = ox + labelColW + c * cellW;
+        const u = rowsBySeq[c];
+        if (!u) {
+          ctx.fillStyle = '#808080';
+          ctx.fillRect(x, y, cellW, rowH);
+          continue;
+        }
+        let val = '';
+        if (r === 0) {
+          val = u.unitHeight && u.unitHeight !== '-' ? `${u.unitHeight}${u.unitNo}` : String(u.unitNo);
+        } else if (r === 1) {
+          val = u.size.replace(/^U/i, '');
+        } else if (r === 2) {
+          const floorNum = u.floor === '2F' ? '2' : '1';
+          const kindChar = u.unitKind === 'Sub Unit' ? 'S' : 'F';
+          val = `${floorNum}${kindChar}`;
+        } else {
+          val = u.upper ?? (u.floor === '2F' ? '/' : 'X');
+        }
+        ctx.fillStyle = '#111111';
+        ctx.font =
+          r === 0
+            ? 'bold 12px "Consolas", "Courier New", monospace'
+            : '12px "Consolas", "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(val, x + cellW / 2, y + rowH / 2 + 0.5);
+      }
+    }
+
+    // Inner grid lines
+    ctx.strokeStyle = '#666666';
+    ctx.lineWidth = 1;
+    for (let r = 1; r < 4; r++) {
+      ctx.beginPath();
+      ctx.moveTo(ox, oy + r * rowH);
+      ctx.lineTo(ox + tableW, oy + r * rowH);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(ox + labelColW, oy);
+    ctx.lineTo(ox + labelColW, oy + tableH);
+    ctx.stroke();
+    for (let c = 1; c < totalSlots; c++) {
+      const x = ox + labelColW + c * cellW;
+      ctx.beginPath();
+      ctx.moveTo(x, oy);
+      ctx.lineTo(x, oy + tableH);
+      ctx.stroke();
+    }
+
+    // Thick black outer border around the 4 rows
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(ox, oy, tableW, tableH);
+
+    return canvas;
+  };
+
+  const handleCopySummaryPng = async (downloadOnly = false) => {
+    const canvas = renderSummary4RowsCanvas();
+    const safeCode = extractHouseId(project.houseCode).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    const triggerDownload = () => {
+      const link = document.createElement('a');
+      link.download = `${safeCode}_Summary_4Rows.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      setCopiedType('summary_dl');
+      window.setTimeout(() => setCopiedType(null), 2200);
+    };
+
+    if (downloadOnly) {
+      triggerDownload();
+      return;
+    }
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) {
+        triggerDownload();
+        return;
+      }
+      try {
+        if (navigator.clipboard && 'ClipboardItem' in window) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          setCopiedType('summary');
+          window.setTimeout(() => setCopiedType(null), 2200);
+          return;
+        }
+      } catch {
+        // Fallback to download if clipboard image write is unavailable
+      }
+      triggerDownload();
+    }, 'image/png');
   };
 
   const handleUpdateBomSql = async () => {
@@ -591,14 +718,25 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                 <div className="text-xs font-bold text-[#2C2A27]">
                   ตารางสรุปแนวนอน (Group-1 ถึง Group-{totalGroups} • ช่องไฟแบบ Excel แถว 446–449)
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopyHorizontalSummary}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#4A6155] text-white hover:bg-[#3D5247] transition"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  {copiedType === 'summary' ? 'คัดลอกสรุป 4 แถวแล้ว ✔' : 'Copy สรุป 4 แถว'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopySummaryPng(false)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#4A6155] text-white hover:bg-[#3D5247] transition"
+                    title="คัดลอกตารางสรุป 4 แถว (กรอบหนา) เป็นรูปภาพ PNG ลง Clipboard"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copiedType === 'summary' ? 'คัดลอกรูป PNG แล้ว ✔' : 'Copy สรุป 4 แถว (PNG)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopySummaryPng(true)}
+                    className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-[#DDD7CC] bg-[#FCFBF8] text-[#4A463F] hover:bg-[#EFECE5] transition"
+                    title="ดาวน์โหลดไฟล์รูปภาพ .PNG"
+                  >
+                    {copiedType === 'summary_dl' ? 'บันทึกแล้ว ✔' : 'บันทึก .PNG'}
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 overflow-x-auto bg-white">
@@ -638,7 +776,7 @@ export const SequenceHouseView: React.FC<SequenceHouseViewProps> = ({
                       })}
                     </tr>
                   </thead>
-                  <tbody className="bg-white text-slate-900">
+                  <tbody className="bg-white text-slate-900 border-[2.5px] border-black">
                     {/* Row 1: House Name + Unit No */}
                     <tr>
                       <td className="px-2 py-1 border border-slate-500 font-bold text-right whitespace-nowrap">
