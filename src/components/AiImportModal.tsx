@@ -72,7 +72,7 @@ export const AiImportModal: React.FC<AiImportModalProps> = ({
       setImage2F(res.image2F);
       setPage1FInput(res.page1FUsed ? String(res.page1FUsed) : '');
       setPage2FInput(res.page2FUsed ? String(res.page2FUsed) : '');
-      if (res.detectedHouseCode && !houseCodeInput) {
+      if (res.detectedHouseCode) {
         setHouseCodeInput(res.detectedHouseCode);
       }
       setPdfInfo(

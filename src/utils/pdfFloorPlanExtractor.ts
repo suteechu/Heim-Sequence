@@ -91,8 +91,16 @@ export async function extractAr1FloorPlansFromPdf(
     const compact = upper.replace(/\s+/g, '');
 
     if (!detectedHouseCode) {
-      const codeMatch = upper.match(/\b(S\d{2}[A-Z]\d{2}[A-Z]?)\b/);
-      if (codeMatch) detectedHouseCode = codeMatch[1];
+      // Try reading full "PROJECT: S23I04A - APIWAT P. #1" line first
+      const projMatch = text.match(
+        /PROJECT\s*:\s*([A-Z]\d{2}[A-Z]\d{2}[A-Z]?\s*[-–]\s*[^\n]+?)(?=\s+[A-Z]\d{2}[A-Z]\d{2}[A-Z]?\b|\s+FOR INTERNAL|\s+TYPE\s*:|$)/i
+      );
+      if (projMatch && projMatch[1]) {
+        detectedHouseCode = projMatch[1].trim().replace(/\s+/g, ' ');
+      } else {
+        const codeMatch = upper.match(/\b(S\d{2}[A-Z]\d{2}[A-Z]?)\b/);
+        if (codeMatch) detectedHouseCode = codeMatch[1];
+      }
     }
 
     const isSummarySheet =
