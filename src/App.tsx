@@ -23,7 +23,7 @@ import {
 
 type ActiveTab = 'sequence' | 'update' | 'rules' | 'vdo';
 
-const STORAGE_KEY = 'heim_sequence_app_v5';
+const STORAGE_KEY = 'heim_sequence_app_v6';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('sequence');
